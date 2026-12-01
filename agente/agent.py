@@ -455,6 +455,63 @@ def claim_proxima_run():
     return upd.data[0]
 
 
+# ─── Assistente de rotinas do painel ("emulador do Promax") ──────────────────
+# Pedidos de ler a tela de uma rotina / testar um relatório (tabela
+# 'assistente_pedidos'). Atendidos entre as runs, pelo mesmo agente: assim
+# nunca disputam a sessão do Promax com uma execução. Só leitura — ver
+# promax_http/assistente.py.
+ASSISTENTE_ATIVO = not AGENT_PERIODOS or "manha" in AGENT_PERIODOS
+ASSISTENTE_TIMEOUT = int(os.getenv("ASSISTENTE_TIMEOUT", "900"))
+_assistente_aviso = {"dado": False}
+
+
+def claim_pedido_assistente():
+    if not ASSISTENTE_ATIVO:
+        return None
+    try:
+        sel = (sb.table("assistente_pedidos").select("*").eq("status", "queued")
+               .order("created_at", desc=False).limit(1).execute())
+        _assistente_aviso["dado"] = False
+    except Exception as e:
+        # Tabela ainda não criada (SQL não rodado): avisa uma vez só
+        if not _assistente_aviso["dado"]:
+            log_console(f"⚠️ assistente indisponível ({e})")
+            _assistente_aviso["dado"] = True
+        return None
+    if not sel.data:
+        return None
+    upd = (sb.table("assistente_pedidos")
+           .update({"status": "running", "started_at": agora_iso()})
+           .eq("id", sel.data[0]["id"]).eq("status", "queued").execute())
+    return upd.data[0] if upd.data else None
+
+
+def executar_pedido_assistente(pedido: dict):
+    log_console(f"🧪 assistente: {pedido['tipo']} {pedido['atalho']} (pedido {pedido['id']})")
+    entrada = {"tipo": pedido["tipo"], "atalho": pedido["atalho"], "alteracoes": pedido.get("alteracoes") or {}}
+    env = os.environ.copy()
+    env.update({"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
+    try:
+        r = subprocess.run([PYTHON_BIN, "-m", "promax_http.assistente"], input=json.dumps(entrada),
+                           cwd=PROJECT_DIR, env=env, capture_output=True, text=True, encoding="utf-8",
+                           timeout=ASSISTENTE_TIMEOUT)
+        linhas = [l for l in (r.stdout or "").splitlines() if l.strip()]
+        saida = json.loads(linhas[-1]) if linhas else {"ok": False, "erro": (r.stderr or "sem resposta")[-500:]}
+    except subprocess.TimeoutExpired:
+        saida = {"ok": False, "erro": f"Demorou mais de {ASSISTENTE_TIMEOUT // 60} min"}
+    except Exception as e:
+        saida = {"ok": False, "erro": f"Falha ao rodar o assistente: {e}"}
+
+    ok = bool(saida.pop("ok", False))
+    payload = {"status": "done" if ok else "error", "finished_at": agora_iso(),
+               "resultado": saida if ok else None, "erro": None if ok else saida.get("erro")}
+    try:
+        sb.table("assistente_pedidos").update(payload).eq("id", pedido["id"]).execute()
+    except Exception as e:
+        log_console(f"⚠️ falha ao gravar o pedido {pedido['id']}: {e}")
+    log_console(f"🧪 assistente: pedido {pedido['id']} {'ok' if ok else 'com erro: ' + str(payload['erro'])[:200]}")
+
+
 def _matar_processo(proc):
     """Mata o subprocesso e toda a sua árvore (python + msedgedriver + Edge)."""
     try:
@@ -817,6 +874,10 @@ def main():
             run = claim_proxima_run()
             if run:
                 executar_run(run)        # bloqueante — uma run por vez
+                continue
+            pedido = claim_pedido_assistente()
+            if pedido:
+                executar_pedido_assistente(pedido)
             else:
                 time.sleep(POLL_SECONDS)
         except KeyboardInterrupt:
