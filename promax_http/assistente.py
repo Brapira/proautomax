@@ -337,19 +337,39 @@ def _linhas(conteudo: bytes) -> list[dict]:
     return [{"Linha": l.rstrip()} for l in texto.splitlines() if l.strip()]
 
 
-def testar(atalho: str, alteracoes: dict, acao: str | None = None, formato: str | None = None) -> dict:
+def _baixar(promax: PromaxHTTP, atalho: str, alteracoes: dict, acao: str | None, formato: str | None):
+    """Abre a tela, confere o botão e gera o arquivo. Devolve (conteudo, tela, botão, valores)."""
     mid = menu_id(atalho)
     if formato not in (None, "", "csv", "salvar"):
         raise ValueError(f"Formato inválido: {formato!r}")
-    promax = _promax()
+    if not isinstance(alteracoes, dict):
+        raise ValueError("alteracoes precisa ser um objeto {campo: valor}")
     tela = promax.abrir_rotina(mid)
     escolhida = _escolher_acao(tela.html, acao)
     valores = resolver_valores(alteracoes)
-    enviados = {k: v for k, v in promax.montar_parametros(tela, valores).items()
-                if k.lower() not in _CONTROLE}
     # Só Visualizar (+ CSV/Salvar da página do relatório) ou um botão de exportar
     conteudo = promax.executar(tela, valores, opcao=escolhida["opcao"], formato=formato or "csv",
                                via_quadro=escolhida["via_quadro"])
+    return conteudo, tela, escolhida, valores
+
+
+def baixar_definicao(promax: PromaxHTTP, definicao: dict) -> bytes:
+    """
+    Rotina criada pelo assistente do painel (routines.definicao):
+        {"atalho": "03.11.29", "alteracoes": {...}, "acao": "Visualizar", "formato": "csv"}
+    Usada pelo main_http. O botão é conferido na tela a cada execução, igual ao teste.
+    """
+    conteudo, *_ = _baixar(promax, definicao.get("atalho"), definicao.get("alteracoes") or {},
+                           definicao.get("acao"), definicao.get("formato"))
+    return conteudo
+
+
+def testar(atalho: str, alteracoes: dict, acao: str | None = None, formato: str | None = None) -> dict:
+    menu_id(atalho)   # valida antes de logar
+    promax = _promax()
+    conteudo, tela, escolhida, valores = _baixar(promax, atalho, alteracoes, acao, formato)
+    enviados = {k: v for k, v in promax.montar_parametros(tela, valores).items()
+                if k.lower() not in _CONTROLE}
     linhas = _linhas(conteudo)
     return {
         "programa": tela.programa,

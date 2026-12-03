@@ -359,6 +359,8 @@ def sincronizar_rotinas_json(periodo: str, emite, rotinas_filtro=None) -> bool:
         }
         if ext:
             item["extensao_download"] = ext
+        if isinstance(r.get("definicao"), dict) and r["definicao"].get("atalho"):
+            item["definicao"] = r["definicao"]   # criada no assistente do painel
         if (r.get("api_destino") or "").strip():
             item["api"] = r["api_destino"].strip()   # "Enviar também por API" (function/envio_api.py)
         execucao.append(item)

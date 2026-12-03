@@ -8,6 +8,10 @@ Lê o mesmo JSON do main.py (ativo, destino, nome, params) e roda as rotinas
 ativas que já têm versão HTTP validada (promax_http/rotinas.py). As demais
 ficam de fora e aparecem no log — continuam pelo main.py (Selenium).
 
+Item com "definicao" foi criado no assistente do painel (Rotinas → Assistente)
+e roda pela receita salva (promax_http/assistente.py: baixar_definicao), sem
+precisar estar em promax_http/rotinas.py.
+
 Item com "api" (nome do destino, ver function/envio_api.py) também manda o
 relatório para essa API; falha no envio é aviso, não erro.
 
@@ -32,6 +36,7 @@ from function.envio_api import enviar_api
 from function.teams_notify import notificar_erro_critico, notificar_fim, notificar_inicio
 from promax_http.cliente import PromaxHTTP, RelatorioVazio
 from promax_http.contas import contas_http
+from promax_http.assistente import baixar_definicao
 from promax_http.rotinas import ROTINAS
 
 
@@ -106,7 +111,10 @@ def rodar_rotina(promax: PromaxHTTP, item: dict, tentativa: int, fila: queue.Que
     logging.info(f"▶  {item.get('descricao', codigo)} → {nome}{sufixo}")
     t0 = time.time()
     try:
-        conteudo = ROTINAS[codigo].baixar(promax, params)
+        if item.get("definicao"):
+            conteudo = baixar_definicao(promax, item["definicao"])   # criada no assistente do painel
+        else:
+            conteudo = ROTINAS[codigo].baixar(promax, params)
         if item.get("api"):
             # Antes de salvar: a API não depende do OneDrive. Falha aqui é só aviso
             # (a próxima execução manda de novo); o arquivo segue o caminho normal.
@@ -166,7 +174,8 @@ def main(caminho_json: str):
     configurar_log()
 
     itens = [i for i in carregar_config(caminho_json) if i.get("ativo", True)]
-    http = [i for i in itens if i["codigo"] in ROTINAS and ROTINAS[i["codigo"]].validada]
+    http = [i for i in itens if i.get("definicao")
+            or (i["codigo"] in ROTINAS and ROTINAS[i["codigo"]].validada)]
     fora = [i["codigo"] for i in itens if i not in http]
     if fora:
         logging.info(f"↪️  Sem versão HTTP validada (continuam no main.py): {fora}")
@@ -179,7 +188,7 @@ def main(caminho_json: str):
     contas = contas_http()
     logging.info(f"👥 Contas HTTP: {[c[0] for c in contas]}")
     # Pesadas primeiro: com N contas, as grandes rodam em paralelo desde o início
-    http.sort(key=lambda i: not ROTINAS[i["codigo"]].pesada)
+    http.sort(key=lambda i: not (not i.get("definicao") and ROTINAS[i["codigo"]].pesada))
     fila = queue.Queue()
     for item in http:
         fila.put((item, 1))
