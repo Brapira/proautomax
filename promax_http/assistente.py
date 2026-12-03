@@ -17,6 +17,7 @@ Valores podem ter datas relativas, trocadas na hora: ver TOKENS.
     python -m promax_http.assistente < pedido.json
 """
 
+import html as html_lib
 import json
 import logging
 import os
@@ -171,6 +172,82 @@ class _DescritorForm(HTMLParser):
 _CONTROLE = {"sessionid", "subsessionid", "opcao", "ppopcao", "call", "frame", "geraexcel"}
 
 
+# ---------------------------------------------------------------------------
+# Botões da tela
+# ---------------------------------------------------------------------------
+# O assistente só usa botões que GERAM ARQUIVO: Visualizar (relatório → CSV/Salvar
+# da página do relatório) e botões de exportar da própria tela (Csv, Excel,
+# Planilha). Salvar/Excluir/Confirmar de uma tela de cadastro GRAVAM no Promax
+# (ex.: Salvar da 03.11.02.01 = opcao 6 lança a saída da portaria) — nunca entram.
+_EXPORTA = re.compile(r"csv|excel|planilha|export", re.I)
+_GRAVA = re.compile(r"salv|grav|exclu|confirm|inclu|alter|cancel|novo|limpa|adicion|apag|libera|baix|fecha"
+                    r"|estorn|envia|import|atualiz|process", re.I)
+_RE_BOTAO = re.compile(r"<(button|input)\b([^>]*)>", re.I)
+# onclick="GerarCsv()" / onClick='GerarCsv();' / onclick=\"return Visualizar()\" (dentro de string do JS)
+_RE_ONCLICK = re.compile(r"""onclick\s*=\s*\\?["']?\s*(?:return\s+)?(\w+)\s*\(""", re.I)
+
+
+def _atributo(attrs: str, nome: str) -> str:
+    m = re.search(rf"""\b{nome}\s*=\s*\\?(?:"([^"\\]*)|'([^'\\]*)|([^\s>"'\\]+))""", attrs, re.I)
+    return next((g for g in m.groups() if g is not None), "").strip() if m else ""
+
+
+def _corpo_funcao(html: str, nome: str) -> str:
+    m = re.search(rf"function\s+{re.escape(nome)}\s*\([^)]*\)\s*\{{", html)
+    if not m:
+        return ""
+    resto = html[m.end():m.end() + 4000]
+    fim = re.search(r"\bfunction\s+\w+\s*\(", resto)
+    return resto[:fim.start()] if fim else resto
+
+
+def acoes_tela(html: str) -> list[dict]:
+    """
+    Botões da tela com o que fazem: {funcao, rotulo, tipo, opcao, via_quadro, permitido, motivo}.
+    tipo: visualizar | arquivo | outro. Só os permitidos podem ser usados no teste.
+    Os botões também aparecem dentro de strings do JS (innerHTML), por isso regex e não o parser.
+    """
+    acoes: dict[str, dict] = {}
+    for m in _RE_BOTAO.finditer(html):
+        tag, attrs = m.group(1).lower(), m.group(2)
+        clique = _RE_ONCLICK.search(attrs)
+        if not clique:
+            continue
+        funcao = clique.group(1)
+        if funcao in acoes or funcao.lower() in ("reset", "history", "window"):
+            continue
+        nome = _atributo(attrs, "name")
+        if tag == "button":
+            fim = re.search(r"</button>", html[m.end():m.end() + 400], re.I)
+            rotulo = _texto(re.sub(r"<[^>]+>", "", html[m.end():m.end() + fim.start()])) if fim else ""
+        else:
+            if _atributo(attrs, "type").lower() not in ("button", "submit"):
+                continue   # checkbox/rádio com onclick não é botão
+            rotulo = _texto(_atributo(attrs, "value"))
+        rotulo = _texto(html_lib.unescape(rotulo)) or _atributo(attrs, "title") or nome or funcao
+        corpo = _corpo_funcao(html, funcao)
+        opcoes = re.findall(r"opcao\.value\s*=\s*['\"]?(\d+)", corpo)
+        via_quadro = bool(re.search(r"EnviarFormulario|SendForm", corpo))
+        texto = f"{nome} {funcao} {rotulo}"
+
+        if nome.lower() == "botvisualizar" or funcao == "Visualizar" or rotulo.lower().startswith("visualiz"):
+            acao = {"tipo": "visualizar", "opcao": "1", "via_quadro": False, "permitido": True, "motivo": ""}
+        elif _EXPORTA.search(texto) and not _GRAVA.search(f"{funcao} {rotulo}"):
+            if len(set(opcoes)) == 1:
+                acao = {"tipo": "arquivo", "opcao": opcoes[0], "via_quadro": via_quadro, "permitido": True, "motivo": ""}
+            else:
+                acao = {"tipo": "arquivo", "opcao": None, "via_quadro": via_quadro, "permitido": False,
+                        "motivo": "não deu para saber o que o botão envia" if not opcoes else
+                                  f"o botão envia opções diferentes conforme a tela ({', '.join(opcoes)})"}
+        else:
+            acao = {"tipo": "outro", "opcao": opcoes[0] if opcoes else None, "via_quadro": via_quadro,
+                    "permitido": False, "motivo": "pode gravar no Promax" if _GRAVA.search(texto) else "não gera arquivo"}
+        acoes[funcao] = {"funcao": funcao, "rotulo": rotulo, **acao}
+    # Visualizar primeiro, depois os de arquivo, depois os bloqueados
+    ordem = {"visualizar": 0, "arquivo": 1, "outro": 2}
+    return sorted(acoes.values(), key=lambda a: ordem[a["tipo"]])
+
+
 def descrever_tela(html: str) -> dict:
     leitor = _DescritorForm()
     leitor.feed(html)
@@ -199,9 +276,11 @@ def descrever_tela(html: str) -> dict:
         else:
             campos.append(c)
 
+    acoes = acoes_tela(html)
     return {
         "campos": campos,
-        "tem_visualizar": bool(re.search(r"name=['\"]?BotVisualizar", html, re.I)),
+        "acoes": acoes,
+        "tem_visualizar": any(a["tipo"] == "visualizar" for a in acoes),
         "alertas": alertas(html)[:20],
         "tokens": _tokens(),
     }
@@ -231,18 +310,50 @@ def ler(atalho: str) -> dict:
     return {"programa": tela.programa, **descrever_tela(tela.html)}
 
 
-def testar(atalho: str, alteracoes: dict) -> dict:
+def _escolher_acao(html: str, funcao: str | None) -> dict:
+    """O botão vem do pedido, mas o que ele faz é relido da tela: nunca se confia no painel."""
+    acoes = acoes_tela(html)
+    if not funcao:
+        acao = next((a for a in acoes if a["tipo"] == "visualizar"), None)
+        if not acao:
+            raise ValueError("A tela não tem o botão Visualizar: escolha um botão de arquivo")
+        return acao
+    acao = next((a for a in acoes if a["funcao"] == funcao), None)
+    if not acao:
+        raise ValueError(f"Botão {funcao} não encontrado na tela")
+    if not acao["permitido"]:
+        raise ValueError(f"O assistente não usa o botão '{acao['rotulo']}': {acao['motivo']}")
+    return acao
+
+
+def _linhas(conteudo: bytes) -> list[dict]:
+    """CSV vira linhas com colunas; outro texto (ex.: 'Salvar' da página do relatório) vira uma coluna só."""
+    if b";" in conteudo.split(b"\n", 1)[0]:
+        return csv_para_linhas(conteudo)
+    try:
+        texto = conteudo.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        texto = conteudo.decode("cp1252", "replace")
+    return [{"Linha": l.rstrip()} for l in texto.splitlines() if l.strip()]
+
+
+def testar(atalho: str, alteracoes: dict, acao: str | None = None, formato: str | None = None) -> dict:
     mid = menu_id(atalho)
+    if formato not in (None, "", "csv", "salvar"):
+        raise ValueError(f"Formato inválido: {formato!r}")
     promax = _promax()
     tela = promax.abrir_rotina(mid)
+    escolhida = _escolher_acao(tela.html, acao)
     valores = resolver_valores(alteracoes)
     enviados = {k: v for k, v in promax.montar_parametros(tela, valores).items()
                 if k.lower() not in _CONTROLE}
-    # Sempre Visualizar + CSV: nada que grave no Promax
-    conteudo = promax.executar(tela, valores, opcao="1", formato="csv")
-    linhas = csv_para_linhas(conteudo)
+    # Só Visualizar (+ CSV/Salvar da página do relatório) ou um botão de exportar
+    conteudo = promax.executar(tela, valores, opcao=escolhida["opcao"], formato=formato or "csv",
+                               via_quadro=escolhida["via_quadro"])
+    linhas = _linhas(conteudo)
     return {
         "programa": tela.programa,
+        "acao": escolhida["funcao"],
         "bytes": len(conteudo),
         "total_linhas": len(linhas),
         "colunas": list(linhas[0].keys()) if linhas else [],
@@ -261,7 +372,8 @@ def main():
         if tipo == "ler":
             resultado = ler(pedido.get("atalho"))
         elif tipo == "testar":
-            resultado = testar(pedido.get("atalho"), pedido.get("alteracoes") or {})
+            resultado = testar(pedido.get("atalho"), pedido.get("alteracoes") or {},
+                               pedido.get("acao"), pedido.get("formato"))
         else:
             raise ValueError(f"Tipo de pedido desconhecido: {tipo!r}")
         saida = {"ok": True, **resultado}

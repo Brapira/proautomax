@@ -488,7 +488,8 @@ def claim_pedido_assistente():
 
 def executar_pedido_assistente(pedido: dict):
     log_console(f"🧪 assistente: {pedido['tipo']} {pedido['atalho']} (pedido {pedido['id']})")
-    entrada = {"tipo": pedido["tipo"], "atalho": pedido["atalho"], "alteracoes": pedido.get("alteracoes") or {}}
+    entrada = {"tipo": pedido["tipo"], "atalho": pedido["atalho"], "alteracoes": pedido.get("alteracoes") or {},
+               "acao": pedido.get("acao"), "formato": pedido.get("formato")}
     env = os.environ.copy()
     env.update({"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
     try:
