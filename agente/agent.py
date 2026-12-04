@@ -757,6 +757,22 @@ def _slot_repeticao(ag, agora: datetime, hh: int, mm: int, repetir: int, grace: 
     return slot
 
 
+def _dia_da_recorrencia(ag, hoje: date) -> bool:
+    """
+    Recorrência em dias ("a cada N dias, desde a_partir_de"): hoje é um dos dias?
+    Sem repetir_dias (agendamentos normais e os de minutos/horas) é sempre True.
+    """
+    n = int(ag.get("repetir_dias") or 0)
+    if n <= 0:
+        return True
+    try:
+        inicio = date.fromisoformat(str(ag.get("a_partir_de"))[:10])
+    except Exception:
+        return False
+    dias = (hoje - inicio).days
+    return dias >= 0 and dias % n == 0
+
+
 def _repeticao_ja_tratada(periodo, rotinas, ini, fim) -> bool:
     """
     Já tem run desta repetição criada na janela do horário (agente reiniciou),
@@ -798,6 +814,8 @@ def loop_agendador():
                 # o painel grava Dom como 0 (Date.getDay); aqui Dom é 7
                 dias = [7 if d == 0 else d for d in (ag.get("dias_semana") or [])]
                 if dia_atual not in dias:
+                    continue
+                if not _dia_da_recorrencia(ag, agora.date()):
                     continue
 
                 horario = (ag.get("horario") or "")[:5]  # "HH:MM:SS" -> "HH:MM"
