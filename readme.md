@@ -1,25 +1,14 @@
 # ProAutoMax
 
-Framework de automação do sistema Promax (IE Mode / Edge)  
-Desenvolvido para executar rotinas automaticamente via Selenium.
+Robô que baixa os relatórios do Promax **via HTTP** (sem navegador) e salva no SharePoint (DataBeer).
+Roda no servidor atlas (Ubuntu), comandado pelo painel web (proautodash) através do Supabase.
 
-## 🎯 Objetivo
-Permitir a execução automatizada de rotinas do Promax de forma:
-- modular
-- escalável
-- configurável via JSON
-- independente de quem desenvolveu a rotina
+- `main_http.py` → roda as rotinas ativas do `rotinas.json`
+- `promax_http/` → cliente HTTP do Promax, rotinas e assistente
+- `agente/agent.py` → serviço que pega as execuções do painel e roda o robô
+- `function/` → configuração das rotinas, envio por API e avisos no Teams
+- `sentinela/` → robô da portaria (ligado, mas ainda sem uso)
 
-## 🧠 Arquitetura
+Documentação completa: pasta `docs/` (comece por `docs/index.md`).
 
-- `main.py` → ponto de entrada
-- `rotinas/` → rotinas do sistema
-- `rotinas/base.py` → navegação e infra comum
-- `rotinas/loader.py` → descoberta automática de rotinas
-- `rotinas/executor.py` → execução baseada em JSON
-- `rotinas.json` → definição das rotinas a serem executadas
-
-## 🚀 Como executar
-
-```bash
-python main.py
+O robô antigo (Selenium + Edge modo IE) foi removido. Ele ficou guardado na tag `legado-selenium`.

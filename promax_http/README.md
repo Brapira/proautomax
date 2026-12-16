@@ -8,11 +8,11 @@ python main_http.py                    # roda as rotinas validadas do rotinas.js
 python main_http.py rotinas_teste.json   # outro JSON
 ```
 
-Ele usa o mesmo JSON do `main.py` (`ativo`, `destino`, `nome`, `params`) e grava no mesmo lugar.
-Rotinas ainda não migradas aparecem no log e continuam no `main.py`.
+Ele lê o `rotinas.json` (`ativo`, `destino`, `nome`, `params`).
+Rotinas sem versão HTTP validada aparecem no log e não rodam.
 
 > ⚠️ **O Promax aceita uma sessão por usuário.** Um novo login derruba o anterior.
-> Por isso o modo HTTP usa contas próprias, diferentes da conta do robô Selenium (`PROMAX_USER`):
+> Por isso o robô usa contas próprias:
 >
 > ```
 > PROMAX_HTTP_CONTAS=Robo,Isac
@@ -29,7 +29,7 @@ até `HTTP_RETENTATIVAS` vezes (padrão 2, ou seja, até 3 tentativas). "Sem dad
 porque o Promax responderia igual.
 
 **Agendador (agente/dash):** no `agente/.env`, `SCRIPT_MANHA=main_http.py` (padrão).
-O resumo no fim do log segue o mesmo formato do `main.py`, que é o que o dash lê.
+O dash lê o resumo impresso no fim do log.
 
 ## Como funciona
 
@@ -44,7 +44,7 @@ O resumo no fim do log segue o mesmo formato do `main.py`, que é o que o dash l
 
 ## Migrar ou ajustar uma rotina
 
-1. Veja o que a versão Selenium (`rotinas/...`) preenche e adicione em `ROTINAS` (`promax_http/rotinas.py`):
+1. Descubra o que a tela precisa (Assistente do painel, `inspecionar` ou captura do navegador) e adicione em `ROTINAS` (`promax_http/rotinas.py`):
    ```python
    "020229": RotinaHTTP("020229", lambda p: {"opcaoRel": "1"}),
    ```
@@ -59,8 +59,8 @@ O resumo no fim do log segue o mesmo formato do `main.py`, que é o que o dash l
 
 Algum campo que o JavaScript da tela ajusta ficou diferente. Para não ficar adivinhando:
 
-1. Na VM, coloque `CAPTURAR_FORM=1` no `.env` e rode o `main.py` com a rotina ativa.
-   O robô salva o que o navegador enviou em `promax_http/capturas/<codigo>.json`.
+1. Tenha a captura do que o navegador enviou em `promax_http/capturas/<codigo>.json`
+   (as que existem vieram do robô Selenium antigo; para uma rotina nova, capture o tráfego do navegador).
 2. Compare, sem gerar relatório:
    ```
    python -m promax_http.testar --captura 030111

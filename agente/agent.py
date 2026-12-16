@@ -1,29 +1,28 @@
 """
-ProAutoMax — Agente da VM
-=========================
-Ponte entre o painel web (Supabase) e o robô que roda nesta máquina Windows.
+ProAutoMax — Agente
+===================
+Ponte entre o painel web (Supabase) e o robô. Roda no atlas (Ubuntu) como o
+serviço systemd `proautomax-agente`.
 
 O que ele faz, em loop:
   1. Procura no Supabase uma execução com status 'queued'.
   2. "Reivindica" a execução (status -> 'running').
   3. Dispara o script do período (main_http.py p/ manhã, index.js p/ cora) como
-     subprocesso, NA RAIZ do projeto e numa sessão interativa (pyautogui precisa
-     de tela real).
+     subprocesso, na raiz do projeto.
   4. Lê o stdout linha a linha e grava em 'run_logs' (o painel mostra ao vivo
      via Supabase Realtime).
-  5. No fim, faz o parse do resumo (salvas/erro/ignoradas + tokens + custo) e
-     atualiza a linha em 'runs'.
+  5. No fim, faz o parse do resumo (salvas/erro/ignoradas) e atualiza a linha
+     em 'runs'.
 
 Opcional: um agendador interno (thread) que lê a tabela 'schedules' e enfileira
-execuções no horário (ou a cada N min entre dois horários: schedules.repetir_min
-e schedules.ate; essas runs têm origem 'repeticao' e não avisam no Teams). Desligue (ENABLE_SCHEDULER=false) se for agendar por fora
-(n8n, Power Automate, Agendador de Tarefas do Windows, etc.) — nesse caso basta
-a ferramenta externa inserir uma linha em 'runs' com status='queued'.
+execuções no horário (ou com recorrência: schedules.repetir_unidade/repetir_min/
+repetir_dias; essas runs têm origem 'repeticao' e não avisam no Teams). Desligue
+(ENABLE_SCHEDULER=false) se for agendar por fora — nesse caso basta a ferramenta
+externa inserir uma linha em 'runs' com status='queued'.
 
-Rode SEMPRE nesta VM, na MESMA sessão de desktop onde o robô consegue abrir o
-Edge e mexer no mouse. Apenas UMA execução roda por vez (é serial de propósito).
+Apenas UMA execução roda por vez (é serial de propósito).
 
-Dependências:  pip install -r requirements.txt
+Dependências:  pip install -r ../requirements-linux.txt  (no atlas, venv ~/proautomax/venv)
 Config:        copie .env.example para .env e preencha.
 Executar:      python agent.py
 """

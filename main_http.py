@@ -4,9 +4,9 @@ Executa as rotinas do Promax via HTTP — sem navegador, tela, IA ou pywinauto.
     python main_http.py                  # usa rotinas.json
     python main_http.py rotinas_teste.json       # outro JSON (ex.: teste de uma rotina)
 
-Lê o mesmo JSON do main.py (ativo, destino, nome, params) e roda as rotinas
-ativas que já têm versão HTTP validada (promax_http/rotinas.py). As demais
-ficam de fora e aparecem no log — continuam pelo main.py (Selenium).
+Lê o rotinas.json (ativo, destino, nome, params) e roda as rotinas ativas
+que já têm versão HTTP validada (promax_http/rotinas.py). As demais ficam
+de fora e aparecem no log.
 
 Item com "definicao" foi criado no assistente do painel (Rotinas → Assistente)
 e roda pela receita salva (promax_http/assistente.py: baixar_definicao), sem
@@ -178,7 +178,7 @@ def main(caminho_json: str):
             or (i["codigo"] in ROTINAS and ROTINAS[i["codigo"]].validada)]
     fora = [i["codigo"] for i in itens if i not in http]
     if fora:
-        logging.info(f"↪️  Sem versão HTTP validada (continuam no main.py): {fora}")
+        logging.info(f"↪️  Sem versão HTTP validada (não rodam): {fora}")
 
     resultado = Resultado()
     if not http:

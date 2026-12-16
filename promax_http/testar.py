@@ -59,7 +59,7 @@ _IGNORAR = {"SessionID", "SubSessionID", "opcao", "GeraExcel", "BotVisualizar", 
 def comparar_captura(promax: PromaxHTTP, codigo: str, params: dict):
     """
     Compara (sem gerar relatório) os campos que o HTTP montaria com os que o
-    navegador enviou — capturados com CAPTURAR_FORM=1 (function/capturar_form.py).
+    navegador enviou — salvos em promax_http/capturas/ (capturas antigas do robô Selenium).
     """
     caminho = os.path.join(os.path.dirname(__file__), "capturas", f"{codigo}.json")
     if not os.path.exists(caminho):
