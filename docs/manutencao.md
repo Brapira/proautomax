@@ -85,7 +85,11 @@ O serviço roda o agente que está em `~/proautomax/agente`. Para ver o arquivo 
 
 O deploy do painel é **manual** na Cloudflare (Workers, projeto `proauto_dash`, na conta do Diego). Fazer push no `main` do `Brapira/proautodash` só guarda o código: não publica. Se a mudança tiver migração (`supabase/migrations/*.sql`), **rode o SQL no Supabase antes** de publicar, senão o painel novo quebra.
 
-⚠️ A CONFIRMAR: qual é o passo a passo do deploy manual (por exemplo, `npm run build` e depois `npx wrangler deploy`)?
+Passo a passo, na pasta do `proautodash`, com login na Cloudflare (`npx wrangler login`):
+
+```bash
+npm run build && npx wrangler deploy
+```
 
 ### Versões
 
@@ -132,7 +136,7 @@ Coloque `API_<NOME>_URL` e `API_<NOME>_TOKEN` no `.env` do atlas, reinicie o age
 |---|---|
 | Telas do Promax | Se o fornecedor mudar uma tela (nome de campo, botão), a rotina passa a dar "sem dados" ou erro. É o motivo mais comum de manutenção. |
 | `rclone` (autorização Microsoft) | O token OAuth do remote `databeer:` pode expirar ou ser revogado (troca de senha, política da Microsoft, conta desativada). Hoje está na conta do Isac: **troque por uma conta de serviço ou por um aplicativo do Entra ID antes da saída dele**. Reautorize com `rclone config reconnect databeer:`. |
-| Supabase (self-hosted) | Não tem custo nem limite de plano, mas a TI cuida sozinha de atualização, disco e backup. ⚠️ A CONFIRMAR: em qual máquina ele roda e se há backup do banco. |
+| Supabase (self-hosted) | Roda no próprio atlas, sem custo nem limite de plano. Há backup diário às 02:30. A TI cuida sozinha de atualização e disco: o banco divide o disco com os arquivos e logs do robô. |
 | Webhook do Teams | Já está no formato novo (Workflows). Se o fluxo for apagado ou o dono dele sair da empresa, os avisos param: crie outro e troque `TEAMS_WEBHOOK_URL`. |
 | `supabase` (Python) | Usado com `>=2.4.0`, sem versão fixa. Uma versão nova com mudança de API pode quebrar o agente após um `pip install`. |
 | Certificado intermediário | `promax_http/certs/sectigo_ov_r40.pem`, válido até 2040. Se o Promax trocar de certificadora, o login falha com erro de SSL; baixe o intermediário novo e coloque na pasta. |

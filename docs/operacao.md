@@ -10,7 +10,7 @@ sudo systemctl restart proautomax-agente    # reiniciar
 
 Para entrar no atlas: `ssh brapirati@192.168.1.19` (rede interna da empresa).
 
-⚠️ A CONFIRMAR: além do Isac, quem mais tem a senha do `brapirati` ou outro usuário com `sudo` no atlas?
+Têm acesso ao atlas: Isac, Carol, Kim e Diego.
 
 ## Sintoma → causa → o que fazer
 
@@ -30,7 +30,7 @@ Para entrar no atlas: `ssh brapirati@192.168.1.19` (rede interna da empresa).
 | Sem avisos no Teams | `TEAMS_WEBHOOK_URL` vazio ou webhook removido do canal | Log mostra `TEAMS_WEBHOOK_URL não configurado`. Crie um novo webhook no canal e atualize o `.env`. Repetições só avisam com erro (proposital). |
 | Painel não carrega dados / logs não atualizam ao vivo | Supabase fora, ou Realtime desligado nas tabelas `runs` e `run_logs` | Veja se o Supabase (self-hosted) está no ar. No Studio do Supabase, Database → Replication, confirme Realtime em `runs` e `run_logs`. |
 | Agente reinicia sem parar, `SUPABASE_URL e SUPABASE_SERVICE_KEY são obrigatórios` | `.env` do agente apagado ou chave trocada | Restaure `~/proautomax/agente/.env`. A chave service_role fica na configuração do Supabase self-hosted (Studio → Settings → API). |
-| Agente loga `erro no loop principal` em sequência | Supabase inacessível (rede, servidor do Supabase fora do ar, chave trocada) | Teste se o atlas alcança o endereço do `SUPABASE_URL` e se o Supabase self-hosted está no ar. |
+| Agente loga `erro no loop principal` em sequência | Supabase inacessível (Supabase fora do ar, chave trocada) | O Supabase roda no próprio atlas: veja se ele está no ar e se o `SUPABASE_URL` do `agente/.env` responde. |
 | Assistente fica em "aguardando o robô" | O agente só atende o assistente **entre** execuções (uma manhã inteira leva dezenas de minutos) | Espere a execução atual terminar. Se não houver execução, reinicie o agente. Limite por pedido: 15 min (`ASSISTENTE_TIMEOUT`). |
 | Painel fora do ar depois de uma mudança | Deploy quebrado na Cloudflare | Veja as versões no painel da Cloudflare (Workers → `proauto_dash`) e volte para a anterior. Ou publique de novo a versão anterior do código. |
 | Disco do atlas cheio | Logs locais acumulando (`~/proautomax/logs/http_*.log`, um arquivo por execução; com repetições a cada 15 min são ~100 por dia) | Apague logs antigos: `find ~/proautomax/logs -name 'http_*.log' -mtime +30 -delete`. **Não há limpeza automática**: nem desses logs, nem do `agente/agent.log`, que só cresce. Vale criar um cron com esse `find`. |
@@ -108,10 +108,10 @@ select id, periodo, origem, started_at from runs where status = 'running';
 | Responsável pelo ProAutoMax | Isac Homonik (TI). **Não há contato reserva.** |
 | Suporte do Promax (login, telas que mudaram) | Também é o Isac quem abre chamado com o suporte do Promax. |
 | Conta Cloudflare do painel | Diego (TI). |
+| Acesso ao atlas | Isac, Carol, Kim e Diego. |
+| Depois da saída do Isac | Sem substituto definido. A responsabilidade deve ficar com a Victoria (gerente). |
 
 !!! danger "Antes da saída do Isac"
-    - Definir quem assume o ProAutoMax e o contato com o suporte do Promax.
+    - Confirmar com a Victoria quem assume o ProAutoMax e o contato com o suporte do Promax.
     - Trocar a autorização do rclone (`databeer:`), que hoje usa a conta Microsoft do Isac, por uma conta de serviço ou por um aplicativo registrado no Entra ID. Se a conta dele for desativada antes disso, **todas as rotinas passam a dar erro de rclone** e nada chega ao DataBeer.
-    - Garantir que alguém mais tenha acesso ao atlas (`brapirati`), ao Supabase self-hosted e aos `.env`.
-
-⚠️ A CONFIRMAR: quem assume o ProAutoMax depois da saída do Isac?
+    - Passar para quem assumir o login de administrador do Supabase e o conteúdo dos `.env` (Carol, Kim e Diego já têm acesso ao atlas).

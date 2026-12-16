@@ -31,11 +31,11 @@ flowchart LR
 | **Assistente** | `promax_http/assistente.py` | Lê uma tela qualquer do Promax, lista campos e botões, testa e devolve uma prévia. Rotinas salvas por ele rodam pela "receita" (`routines.definicao`). |
 | **Envio por API** | `function/envio_api.py` | Converte o CSV em JSON e faz POST para o destino configurado no `.env`. |
 | **Teams** | `function/teams_notify.py` | Avisos de início, fim e erro crítico. |
-| **Robô da portaria** | `sentinela/` | Integração Sentinela → Promax (saída/entrada de caminhões). Está ligado e recebendo as informações, mas **ainda não é usado** na operação: só simula (`PROMAX_GRAVAR=0`). |
+| **Robô da portaria** | `sentinela/` | Integração Sentinela → Promax (saída/entrada de caminhões). **Não é usado** na operação; quando roda, só simula (`PROMAX_GRAVAR=0`). Não confundir com a API do Sentinela, outro sistema, que recebe a 03.11.29 e essa sim está em uso. |
 
 A versão antiga, com Selenium (Edge em modo IE + pyautogui + IA lendo a tela, numa VM Windows), foi removida do repositório. Ela ficou guardada na tag git `legado-selenium`.
 
-⚠️ A CONFIRMAR: como o robô da portaria (`python -m sentinela.robo`) é mantido ligado no atlas: serviço systemd, `screen`/`tmux` ou outro jeito?
+Não se sabe se o robô da portaria está rodando no atlas. Para conferir: `ps aux | grep sentinela.robo` e `systemctl list-units --type=service | grep -i sentinela` (este último também mostra o serviço da API do Sentinela).
 
 ## Caminho de uma execução
 

@@ -15,7 +15,7 @@ Hoje o robô fala com o Promax **por HTTP**, repetindo os mesmos pedidos que o n
 Só a TI tem login no painel.
 
 !!! danger "Responsável único"
-    Hoje o ProAutoMax tem **um responsável só**, Isac Homonik, sem contato reserva. Ele também é quem fala com o suporte do Promax e é dono da autorização do rclone com a Microsoft. Antes de ele sair, é preciso definir um novo responsável e trocar essa autorização por uma conta de serviço (veja [Runbook](operacao.md#quem-procurar)).
+    Hoje o ProAutoMax tem **um responsável só**, Isac Homonik, sem contato reserva. Ele também é quem fala com o suporte do Promax e é dono da autorização do rclone com a Microsoft. Não há substituto definido: depois da saída dele, a responsabilidade deve ficar com a Victoria (gerente). Antes disso, é preciso trocar a autorização do rclone por uma conta de serviço (veja [Runbook](operacao.md#quem-procurar)).
 
 ## Onde roda
 
@@ -23,10 +23,8 @@ Só a TI tem login no painel.
 |---|---|
 | Robô + agente | Servidor **atlas** (Ubuntu), pasta `~/proautomax`, usuário `brapirati`, serviço systemd `proautomax-agente`. Branch em produção: `dev/http`. |
 | Painel (ProAutoDash) | `https://proautomax.brapira-api.com`, hospedado na Cloudflare Workers (projeto `proauto_dash`). Código no repositório `Brapira/proautodash`. |
-| Banco, login e tempo real | Supabase **self-hosted** (instalado pela própria TI, sem custo). |
+| Banco, login e tempo real | Supabase **self-hosted** no próprio atlas (sem custo). Backup diário às 02:30. |
 | Arquivos gerados | SharePoint "DataBeer - Documentos", enviados com `rclone` a partir de `~/databeer_local` no atlas. |
-
-⚠️ A CONFIRMAR: em qual máquina roda o Supabase self-hosted, e existe backup do banco?
 
 ## Stack
 
